@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pitch-Down Calculator</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{
+  --bg:#0b111c; --panel:#121b2b; --line:#233149; --text:#e9eef6; --mute:#8d9bb2;
+  --accent:#ffb347; --sky:#5aa9e6; --earth:#1c2c44; --field:#0d1524;
+  --sans:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:dark;
+}
+@media (prefers-color-scheme:light){
+  :root:not([data-theme="dark"]){--bg:#eef2f8;--panel:#fff;--line:#d3dcea;--text:#122036;--mute:#5d6c85;--accent:#c46a00;--sky:#1f6fb2;--earth:#dbe6f5;--field:#f4f7fb;color-scheme:light}
+}
+:root[data-theme="light"]{--bg:#eef2f8;--panel:#fff;--line:#d3dcea;--text:#122036;--mute:#5d6c85;--accent:#c46a00;--sky:#1f6fb2;--earth:#dbe6f5;--field:#f4f7fb;color-scheme:light}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font:400 16px/1.5 var(--sans);min-height:100vh;padding:24px 16px}
+main{max-width:720px;margin:0 auto}
+h1{font-size:1.5rem;font-weight:600;margin:0;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:.25rem 0 1.5rem;max-width:52ch}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px}
+
+/* hero */
+.hero{position:relative}
+.hero svg{display:block;width:100%;height:auto;border-radius:13px 13px 0 0;background:linear-gradient(180deg,var(--bg),var(--panel))}
+.readout{position:absolute;left:20px;top:16px}
+.readout .num{font:500 clamp(2.2rem,8vw,3.4rem)/1 var(--mono);color:var(--accent);font-variant-numeric:tabular-nums}
+.readout .unit{font:400 1rem var(--mono);color:var(--mute);margin-left:6px}
+.readout .cap{color:var(--mute);font-size:.9rem;margin-top:4px}
+
+.view{position:absolute;left:16px;bottom:12px;display:flex;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
+.view button{border:0;background:transparent;color:var(--mute);font:500 .8rem var(--sans);padding:6px 10px;border-radius:7px;cursor:pointer}
+.view button[aria-pressed="true"]{background:var(--line);color:var(--text)}
+.view button:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+.viewcap{margin:0;padding:12px 20px;color:var(--mute);font-size:.9rem;border-top:1px solid var(--line);min-height:4.2em}
+.stale .viewcap{opacity:.35}
+/* controls */
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border-top:1px solid var(--line)}
+.ctl{background:var(--panel);padding:16px 20px}
+.ctl label{display:block;color:var(--mute);font-size:.9rem;margin-bottom:6px}
+.ctl input{width:100%;background:var(--field);border:1px solid var(--line);border-radius:10px;color:var(--text);font:500 1.4rem var(--mono);padding:10px 12px;outline:none;font-variant-numeric:tabular-nums}
+.ctl input:focus-visible{border-color:var(--sky);box-shadow:0 0 0 3px color-mix(in srgb,var(--sky) 30%,transparent)}
+.ctl input[aria-invalid="true"]{border-color:#e5645a}
+.seg{display:flex;margin-top:10px;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
+.seg button{flex:1;border:0;background:transparent;color:var(--mute);font:500 .85rem var(--sans);padding:6px 4px;border-radius:7px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--line);color:var(--text)}
+.seg button:focus-visible,.preset:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+.err{color:#e5645a;font-size:.8rem;min-height:1.2em;margin-top:4px}
+.err.warn{color:var(--accent)}
+
+.tip{display:inline-grid;place-items:center;width:16px;height:16px;margin-left:6px;border:1px solid var(--mute);border-radius:50%;font:500 .7rem var(--sans);color:var(--mute);cursor:help;position:relative;vertical-align:middle}
+.tip::after{content:attr(data-tip);position:absolute;left:-4px;bottom:calc(100% + 8px);width:max-content;max-width:min(240px,70vw);background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:400 .8rem/1.4 var(--sans);text-align:left;opacity:0;pointer-events:none;z-index:5;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.tip:hover::after,.tip:focus-visible::after{opacity:1}
+.tip:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+.feel{margin:0;padding:16px 20px;border-top:1px solid var(--line);max-width:62ch}
+.feel strong{color:var(--accent);font-weight:500;font-family:var(--mono)}
+.stale .readout,.stale dl,.stale .feel{opacity:.35}
+/* presets */
+.presets{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.preset{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:999px;padding:8px 16px;font:500 .9rem var(--sans);cursor:pointer;transition:border-color .15s}
+.preset:hover{border-color:var(--accent)}
+.preset small{color:var(--mute);font-weight:400;margin-left:6px}
+
+/* secondary results */
+dl{margin:0;padding:4px 20px 8px}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:12px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+dt{color:var(--mute)}
+dd{margin:0;font:500 1.1rem var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+dd small{display:block;color:var(--mute);font:400 .8rem var(--sans)}
+.note{color:var(--mute);font-size:.85rem;margin:16px 4px 0;max-width:62ch}
+.theme{float:right;background:none;border:1px solid var(--line);color:var(--mute);border-radius:999px;padding:6px 12px;font:500 .8rem var(--sans);cursor:pointer}
+@media (max-width:520px){.controls{grid-template-columns:1fr}.readout{left:14px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <button class="theme" id="theme" type="button">Light</button>
+  <h1>Pitch-Down Calculator</h1>
+  <p class="sub">How fast a level-flying aircraft must lower its nose to follow the curve of the Earth.</p>
+
+  <div class="presets">
+    <button class="preset" type="button" data-s="2124" data-a="80000">SR-71 Blackbird<small>2,124 mph · 80,000 ft</small></button>
+    <button class="preset" type="button" data-s="4000" data-a="80000">SR-72<small>4,000 mph · 80,000 ft</small></button>
+    <button class="preset" type="button" data-s="570" data-a="36000">Airliner<small>570 mph · 36,000 ft</small></button>
+    <button class="preset" type="button" data-s="1354" data-a="60000">Concorde<small>1,354 mph · 60,000 ft</small></button>
+    <button class="preset" type="button" data-s="460" data-a="70000">U-2<small>460 mph · 70,000 ft</small></button>
+    <button class="preset" type="button" data-s="13000" data-a="150000">Hypersonic glider<small>≈13,000 mph · 150,000 ft</small></button>
+  </div>
+
+  <div class="panel">
+    <div class="hero">
+      <svg viewBox="0 0 720 260" role="img" aria-label="Aircraft flying along the curve of the Earth">
+        <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sky)" stop-opacity=".35"/><stop offset="1" stop-color="var(--sky)" stop-opacity="0"/></linearGradient></defs>
+        <path d="M-200 330 A 900 900 0 0 1 920 330 L920 400 L-200 400Z" fill="var(--earth)" transform="translate(0,0)"/>
+        <path id="surface" d="M-200 330 A 900 900 0 0 1 920 330" fill="none" stroke="var(--sky)" stroke-width="2"/>
+        <path id="orbit" d="M-200 270 A 960 960 0 0 1 920 270" fill="none" stroke="var(--line)" stroke-dasharray="3 6"/>
+        <line id="gap" x1="0" y1="0" x2="0" y2="0" stroke="var(--accent)" stroke-width="2" stroke-dasharray="2 4" opacity="0"/>
+        <g id="plane">
+          <line id="tangent" x1="-120" y1="0" x2="120" y2="0" stroke="var(--accent)" stroke-opacity=".5" stroke-dasharray="4 5"/>
+          <path d="M-18 0 L8 -3 L20 0 L8 3Z M-4 0 L-12 -12 L-8 -12 L6 -1Z M-4 0 L-12 12 L-8 12 L6 1Z M-18 0 L-22 -6 L-19 -6 L-14 0Z" fill="var(--accent)"/>
+        </g>
+        <text x="700" y="248" text-anchor="end" fill="var(--mute)" font-size="12" font-family="IBM Plex Sans,sans-serif">Curvature exaggerated for clarity</text>
+      </svg>
+      <div class="view" role="group" aria-label="Flight view">
+        <button type="button" data-m="flown" aria-pressed="true">As flown</button>
+        <button type="button" data-m="straight" aria-pressed="false">Straight, no pitching</button>
+      </div>
+      <div class="readout">
+        <div><span class="num" id="pitch">0</span><span class="unit">°/s nose-down</span></div>
+        <div class="cap" id="pitchMin"></div>
+      </div>
+    </div>
+
+    <p class="viewcap" id="viewCap" aria-live="polite"></p>
+
+    <div class="controls">
+      <div class="ctl">
+        <label for="speed">Speed<span class="tip" tabindex="0" role="note" aria-label="How fast you move. Mach converts using the speed of sound at your altitude." data-tip="How fast you move. Mach converts using the speed of sound at your altitude.">?</span></label>
+        <input id="speed" type="number" inputmode="decimal" step="any" min="0" value="2124" aria-describedby="speedErr">
+        <div class="seg" role="group" aria-label="Speed unit" data-for="speed">
+          <button type="button" data-u="mph" aria-pressed="true">mph</button>
+          <button type="button" data-u="kmh" aria-pressed="false">km/h</button>
+          <button type="button" data-u="kts" aria-pressed="false">knots</button>
+          <button type="button" data-u="mach" aria-pressed="false">Mach</button>
+        </div>
+        <div class="err" id="speedErr"></div>
+      </div>
+      <div class="ctl">
+        <label for="alt">Altitude<span class="tip" tabindex="0" role="note" aria-label="Height above sea level. It adds to Earth’s radius, so flying higher means a slightly slower pitch rate." data-tip="Height above sea level. It adds to Earth’s radius, so flying higher means a slightly slower pitch rate.">?</span></label>
+        <input id="alt" type="number" inputmode="decimal" step="any" min="0" value="80000" aria-describedby="altErr">
+        <div class="seg" role="group" aria-label="Altitude unit" data-for="alt">
+          <button type="button" data-u="ft" aria-pressed="true">feet</button>
+          <button type="button" data-u="mi" aria-pressed="false">miles</button>
+          <button type="button" data-u="km" aria-pressed="false">km</button>
+        </div>
+        <div class="err" id="altErr"></div>
+      </div>
+    </div>
+
+    <p class="feel" id="feel"></p>
+    <dl>
+      <div class="row"><dt>Full circle around the Earth<span class="tip" tabindex="0" role="note" aria-label="How long one lap of the planet would take at this speed and altitude, flown without stopping." data-tip="How long one lap of the planet would take at this speed and altitude, flown without stopping.">?</span></dt><dd id="period"></dd></div>
+      <div class="row"><dt>Centripetal acceleration<span class="tip" tabindex="0" role="note" aria-label="The inward pull needed to bend your path around the Earth. 1 g is normal gravity." data-tip="The inward pull needed to bend your path around the Earth. 1 g is normal gravity.">?</span></dt><dd id="ac"></dd></div>
+      <div class="row"><dt>Mach number at this altitude<span class="tip" tabindex="0" role="note" aria-label="Your speed as a multiple of the local speed of sound, which drops in the cold air of the stratosphere." data-tip="Your speed as a multiple of the local speed of sound, which drops in the cold air of the stratosphere.">?</span></dt><dd id="mach"><small id="sos"></small></dd></div>
+      <div class="row"><dt>Pitch change per mile flown<span class="tip" tabindex="0" role="note" aria-label="How many degrees the nose must lower for each mile you travel along the ground." data-tip="How many degrees the nose must lower for each mile you travel along the ground.">?</span></dt><dd id="perMile"></dd></div>
+    </dl>
+  </div>
+
+  <p class="note">Assumes a spherical Earth (radius 3,959 mi) and level flight at constant altitude, so the orbit radius is Earth’s radius plus altitude. Pitch rate = v ÷ r. Speed of sound uses the standard atmosphere up to 105,000 ft.</p>
+</main>
+
+<script>
+(function(){
+  var R_MI=3959, FT=5280, TAU=Math.PI*2;
+  var SPEED_MPH={mph:1,kmh:0.621371,kts:1.150779};
+  var ALT_FT={ft:1,mi:5280,km:3280.84};
+  var $=function(id){return document.getElementById(id)};
+  var speedEl=$('speed'), altEl=$('alt');
+  var st={s:'mph',a:'ft'};
+
+  // speed of sound in mph, ISA model, h in feet
+  function sos(h){
+    h=Math.min(h,105518);
+    var T=h<=36089?288.15-0.0019812*h:h<=65617?216.65:216.65+0.0003048*(h-65617);
+    return 20.0468*Math.sqrt(T)*2.23694;
+  }
+  function altFt(){return (parseFloat(altEl.value)||0)*ALT_FT[st.a]}
+  function speedMph(){
+    var v=parseFloat(speedEl.value)||0;
+    return st.s==='mach'?v*sos(altFt()):v*SPEED_MPH[st.s];
+  }
+  function fmt(n,d){return n.toLocaleString('en-US',{maximumFractionDigits:d,minimumFractionDigits:d})}
+  function note(el,msg,warn){el.textContent=msg||warn;el.className='err'+(!msg&&warn?' warn':'')}
+  var LM=[[6,'a tall person'],[20,'a two-storey house'],[60,'a six-storey building'],[164,'a 50-metre, 16-storey tower'],[305,'the Statue of Liberty'],[555,'the Washington Monument'],[1083,'the Eiffel Tower'],[2717,'the Burj Khalifa'],[29032,'Mount Everest']];
+  function landmark(ft){
+    if(ft<6)return 'less than the height of a tall person';
+    var b=LM[0];for(var i=0;i<LM.length;i++){if(LM[i][0]<=ft)b=LM[i]}
+    var x=ft/b[0];
+    return x<1.5?'about as tall as '+b[1]:'about '+fmt(x,x<10?1:0)+'× '+b[1];
+  }
+  function dur(s){
+    if(!isFinite(s))return '—';
+    var h=Math.floor(s/3600), m=Math.round((s%3600)/60);
+    if(m===60){h++;m=0}
+    return h>0?h+' h '+m+' min':fmt(s/60,1)+' min';
+  }
+
+  var angle=0.5, last=0, omegaView=0.1, mode='flown', sdist=0, info=null;
+  function setCap(){
+    if(!info)return;
+    $('viewCap').innerHTML=mode==='flown'
+      ?'<strong>As flown:</strong> the aircraft holds its altitude, so its nose turns against the stars at '+info.rate+' °/s. The pilot sees a level horizon the whole time.'
+      :'<strong>Straight, no pitching:</strong> the nose never turns, so the Earth curves away beneath it. After '+info.t+' you’d be '+info.drop+' above the surface.';
+  }
+  function update(){
+    var sRaw=speedEl.value.trim(), aRaw=altEl.value.trim();
+    var sv=parseFloat(sRaw), av=parseFloat(aRaw), sMsg='', aMsg='';
+    if(sRaw==='')sMsg='Type a speed to see results.';
+    else if(!(sv>0))sMsg='Speed has to be more than zero. An aircraft that is standing still doesn’t need to pitch.';
+    else if(speedMph()>500000)sMsg='That is faster than anything humans have built. Try a speed under 500,000 mph.';
+    if(aRaw==='')aMsg='Type an altitude. Use 0 for sea level.';
+    else if(!(av>=0))aMsg='Altitude can’t be below the ground. Use 0 for sea level.';
+    note($('speedErr'),sMsg,''); note($('altErr'),aMsg,'');
+    speedEl.setAttribute('aria-invalid',!!sMsg); altEl.setAttribute('aria-invalid',!!aMsg);
+    document.querySelector('.panel').classList.toggle('stale',!!(sMsg||aMsg));
+    if(sMsg||aMsg)return;
+
+    var v=speedMph(), h=altFt();
+    var r_mi=R_MI+h/FT;
+    var w=v/3600/r_mi;                       // rad/s
+    var deg=w*180/Math.PI;
+    var vf=v*FT/3600, ac=vf*vf/(r_mi*FT);    // ft/s^2
+    var a=sos(h);
+
+    $('pitch').textContent=deg<0.1?fmt(deg,5):fmt(deg,4);
+    $('pitchMin').textContent='≈ '+fmt(deg*60,2)+' °/min · '+fmt(deg*3600,0)+' °/hour';
+    $('period').textContent=dur(TAU/w);
+    $('ac').innerHTML=fmt(ac,3)+' ft/s²<small>'+fmt(ac/32.174,4)+' g</small>';
+    $('mach').firstChild&&0;
+    $('mach').innerHTML='Mach '+fmt(v/a,2)+'<small id="sos">speed of sound ≈ '+fmt(a,0)+' mph here</small>';
+    $('perMile').textContent=fmt(180/Math.PI/r_mi,4)+' °';
+
+    var mu=1.407979e16, r_ft=r_mi*FT, gl=mu/(r_ft*r_ft), vorb=Math.sqrt(mu/r_ft)*3600/FT;
+    var t=60, th=w*t; if(th>0.5){t=0.5/w;th=0.5}
+    var dropFt=r_ft*(1/Math.cos(th)-1), lighter=Math.min(ac/gl*100,100);
+    var dropTxt=dropFt>=5280?fmt(dropFt/5280,1)+' miles':fmt(dropFt,0)+' ft ('+fmt(dropFt*0.3048,0)+' m)';
+    var tTxt=t===60?'1 minute':fmt(t,0)+' seconds';
+    info={rate:deg<0.1?fmt(deg,5):fmt(deg,4),t:tTxt,drop:dropTxt}; setCap();
+    $('feel').innerHTML='Fly dead straight for '+tTxt+' and you’d end up <strong>'+dropTxt+'</strong> above the surface, '+landmark(dropFt)+'. Holding altitude instead means pitching down '+fmt(deg*t,deg*t<0.1?3:2)+'° over those '+fmt(v*t/3600,1)+' miles, and you’d '+(lighter>=100?'feel weightless, as if in orbit.':'feel about '+fmt(lighter,lighter<10?1:0)+'% lighter.');
+    note($('speedErr'),'',v>vorb?'Above orbital speed (about '+fmt(vorb,0)+' mph at this altitude), holding a level path would need a downward push stronger than gravity. Real craft would climb away, but the maths still works.':'');
+    note($('altErr'),'',h>328084?'This is above the Kármán line (62 miles), where space is usually said to begin. Wings stop working here, but the numbers still hold.':h>105518?'Mach is approximate above 105,000 ft, where the speed-of-sound model ends.':'');
+    omegaView=Math.min(Math.max(w*60,0.02),0.35); // visual speed only
+  }
+
+  // convert displayed value when the unit changes
+  document.querySelectorAll('.seg').forEach(function(seg){
+    seg.addEventListener('click',function(e){
+      var b=e.target.closest('button'); if(!b)return;
+      var isSpeed=seg.dataset['for']==='speed', u=b.dataset.u;
+      if(isSpeed){
+        var mph=speedMph(); st.s=u;
+        speedEl.value=+(u==='mach'?mph/sos(altFt()):mph/SPEED_MPH[u]).toPrecision(5);
+      }else{
+        var ft=altFt(); st.a=u;
+        altEl.value=+(ft/ALT_FT[u]).toPrecision(6);
+      }
+      seg.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',x===b)});
+      update();
+    });
+  });
+
+  function setUnit(group,u){
+    group.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',x.dataset.u===u)});
+  }
+  document.querySelectorAll('.preset').forEach(function(p){
+    p.addEventListener('click',function(){
+      st.s='mph'; st.a='ft';
+      setUnit(document.querySelector('[data-for="speed"]'),'mph');
+      setUnit(document.querySelector('[data-for="alt"]'),'ft');
+      speedEl.value=p.dataset.s; altEl.value=p.dataset.a; update();
+    });
+  });
+  speedEl.addEventListener('input',update); altEl.addEventListener('input',update);
+
+  // theme toggle
+  var root=document.documentElement, tb=$('theme');
+  tb.addEventListener('click',function(){
+    var light=getComputedStyle(root).getPropertyValue('color-scheme').indexOf('light')>-1;
+    root.setAttribute('data-theme',light?'dark':'light'); tb.textContent=light?'Light':'Dark';
+  });
+
+  // aircraft glides along the arc; speed scales with the real rate (visual only)
+  var cx=360, cy=-570+0, Rr=960, still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function place(){
+    var cyc=270+Math.sqrt(960*960-560*560), x, y, rot, g=$('gap');
+    if(mode==='flown'){
+      x=cx+Rr*Math.sin(angle); y=cyc-Rr*Math.cos(angle); rot=angle; g.setAttribute('opacity',0);
+    }else{
+      var a0=-0.33;
+      x=cx+Rr*Math.sin(a0)+Math.cos(a0)*sdist; y=cyc-Rr*Math.cos(a0)+Math.sin(a0)*sdist; rot=a0;
+      var dx=x-cx, dy=y-cyc, d=Math.sqrt(dx*dx+dy*dy);
+      g.setAttribute('x1',x.toFixed(1)); g.setAttribute('y1',y.toFixed(1));
+      g.setAttribute('x2',(cx+dx/d*Rr).toFixed(1)); g.setAttribute('y2',(cyc+dy/d*Rr).toFixed(1));
+      g.setAttribute('opacity',1);
+    }
+    $('plane').setAttribute('transform','translate('+x.toFixed(1)+','+y.toFixed(1)+') rotate('+(rot*180/Math.PI).toFixed(2)+')');
+  }
+  function frame(t){
+    var dt=Math.min((t-last)/1000,0.1); last=t;
+    if(mode==='flown'){angle+=omegaView*dt*0.5; if(angle>0.58)angle=-0.58;}
+    else{sdist+=110*dt; if(sdist>343)sdist=0;}
+    place(); requestAnimationFrame(frame);
+  }
+  document.querySelectorAll('.view button').forEach(function(b){
+    b.addEventListener('click',function(){
+      mode=b.dataset.m; sdist=still?343:0;
+      document.querySelectorAll('.view button').forEach(function(x){x.setAttribute('aria-pressed',x===b)});
+      place(); setCap();
+    });
+  });
+  angle=-0.1; place();
+  if(!still)requestAnimationFrame(function(t){last=t;frame(t)});
+  update();
+})();
+</script>
+</body>
+</html>
