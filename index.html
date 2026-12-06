@@ -1,315 +1,673 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pitch-Down Calculator</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
-:root{
-  --bg:#0b111c; --panel:#121b2b; --line:#233149; --text:#e9eef6; --mute:#8d9bb2;
-  --accent:#ffb347; --sky:#5aa9e6; --earth:#1c2c44; --field:#0d1524;
-  --sans:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
-  --mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
-  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
-  color-scheme:dark;
+:root {
+  color-scheme: dark;
+  --bg:#0b111c; --panel:#121b2b; --line:#233149; --text:#e9eef6;
+  --mute:#a4afc2; --accent:#ffb347; --sky:#79bded; --earth:#1c2c44;
+  --field:#0d1524; --error:#ff9e97;
+  --sans:"IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
 }
-@media (prefers-color-scheme:light){
-  :root:not([data-theme="dark"]){--bg:#eef2f8;--panel:#fff;--line:#d3dcea;--text:#122036;--mute:#5d6c85;--accent:#c46a00;--sky:#1f6fb2;--earth:#dbe6f5;--field:#f4f7fb;color-scheme:light}
+@media (prefers-color-scheme:light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme:light;
+    --bg:#eef2f8; --panel:#fff; --line:#d3dcea; --text:#122036;
+    --mute:#51617b; --accent:#925000; --sky:#1f6fb2; --earth:#dbe6f5;
+    --field:#f4f7fb; --error:#a12421;
+  }
 }
-:root[data-theme="light"]{--bg:#eef2f8;--panel:#fff;--line:#d3dcea;--text:#122036;--mute:#5d6c85;--accent:#c46a00;--sky:#1f6fb2;--earth:#dbe6f5;--field:#f4f7fb;color-scheme:light}
-*{box-sizing:border-box}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;background:var(--bg);color:var(--text);font:400 16px/1.5 var(--sans);min-height:100vh;padding:24px 16px}
-main{max-width:720px;margin:0 auto}
-h1{font-size:1.5rem;font-weight:600;margin:0;letter-spacing:-.01em}
-.sub{color:var(--mute);margin:.25rem 0 1.5rem;max-width:52ch}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px}
-
-/* hero */
-.hero{position:relative}
-.hero svg{display:block;width:100%;height:auto;border-radius:13px 13px 0 0;background:linear-gradient(180deg,var(--bg),var(--panel))}
-.readout{position:absolute;left:20px;top:16px}
-.readout .num{font:500 clamp(2.2rem,8vw,3.4rem)/1 var(--mono);color:var(--accent);font-variant-numeric:tabular-nums}
-.readout .unit{font:400 1rem var(--mono);color:var(--mute);margin-left:6px}
-.readout .cap{color:var(--mute);font-size:.9rem;margin-top:4px}
-
-.view{position:absolute;left:16px;bottom:12px;display:flex;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
-.view button{border:0;background:transparent;color:var(--mute);font:500 .8rem var(--sans);padding:6px 10px;border-radius:7px;cursor:pointer}
-.view button[aria-pressed="true"]{background:var(--line);color:var(--text)}
-.view button:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
-.viewcap{margin:0;padding:12px 20px;color:var(--mute);font-size:.9rem;border-top:1px solid var(--line);min-height:4.2em}
-.stale .viewcap{opacity:.35}
-/* controls */
-.controls{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border-top:1px solid var(--line)}
-.ctl{background:var(--panel);padding:16px 20px}
-.ctl label{display:block;color:var(--mute);font-size:.9rem;margin-bottom:6px}
-.ctl input{width:100%;background:var(--field);border:1px solid var(--line);border-radius:10px;color:var(--text);font:500 1.4rem var(--mono);padding:10px 12px;outline:none;font-variant-numeric:tabular-nums}
-.ctl input:focus-visible{border-color:var(--sky);box-shadow:0 0 0 3px color-mix(in srgb,var(--sky) 30%,transparent)}
-.ctl input[aria-invalid="true"]{border-color:#e5645a}
-.seg{display:flex;margin-top:10px;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
-.seg button{flex:1;border:0;background:transparent;color:var(--mute);font:500 .85rem var(--sans);padding:6px 4px;border-radius:7px;cursor:pointer}
-.seg button[aria-pressed="true"]{background:var(--line);color:var(--text)}
-.seg button:focus-visible,.preset:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
-.err{color:#e5645a;font-size:.8rem;min-height:1.2em;margin-top:4px}
-.err.warn{color:var(--accent)}
-
-.tip{display:inline-grid;place-items:center;width:16px;height:16px;margin-left:6px;border:1px solid var(--mute);border-radius:50%;font:500 .7rem var(--sans);color:var(--mute);cursor:help;position:relative;vertical-align:middle}
-.tip::after{content:attr(data-tip);position:absolute;left:-4px;bottom:calc(100% + 8px);width:max-content;max-width:min(240px,70vw);background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:400 .8rem/1.4 var(--sans);text-align:left;opacity:0;pointer-events:none;z-index:5;box-shadow:0 6px 20px rgba(0,0,0,.35)}
-.tip:hover::after,.tip:focus-visible::after{opacity:1}
-.tip:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
-.feel{margin:0;padding:16px 20px;border-top:1px solid var(--line);max-width:62ch}
-.feel strong{color:var(--accent);font-weight:500;font-family:var(--mono)}
-.stale .readout,.stale dl,.stale .feel{opacity:.35}
-/* presets */
-.presets{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
-.preset{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:999px;padding:8px 16px;font:500 .9rem var(--sans);cursor:pointer;transition:border-color .15s}
-.preset:hover{border-color:var(--accent)}
-.preset small{color:var(--mute);font-weight:400;margin-left:6px}
-
-/* secondary results */
-dl{margin:0;padding:4px 20px 8px}
-.row{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:12px 0;border-top:1px solid var(--line)}
-.row:first-child{border-top:0}
-dt{color:var(--mute)}
-dd{margin:0;font:500 1.1rem var(--mono);text-align:right;font-variant-numeric:tabular-nums}
-dd small{display:block;color:var(--mute);font:400 .8rem var(--sans)}
-.note{color:var(--mute);font-size:.85rem;margin:16px 4px 0;max-width:62ch}
-.theme{float:right;background:none;border:1px solid var(--line);color:var(--mute);border-radius:999px;padding:6px 12px;font:500 .8rem var(--sans);cursor:pointer}
-@media (max-width:520px){.controls{grid-template-columns:1fr}.readout{left:14px}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+:root[data-theme="light"] {
+  color-scheme:light;
+  --bg:#eef2f8; --panel:#fff; --line:#d3dcea; --text:#122036;
+  --mute:#51617b; --accent:#925000; --sky:#1f6fb2; --earth:#dbe6f5;
+  --field:#f4f7fb; --error:#a12421;
+}
+* { box-sizing:border-box }
+[hidden] { display:none!important }
+body {
+  margin:0; background:var(--bg); color:var(--text);
+  font:16px/1.5 var(--sans);
+  padding:max(20px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right))
+          max(24px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+}
+main { max-width:820px; margin:auto }
+h1,h2,p { margin:0 }
+h1 { font-size:1.5rem; letter-spacing:-.02em }
+h2 { font-size:1.05rem }
+.sub,.muted,figcaption,small { color:var(--mute) }
+.sub { margin:.35rem 0 1rem; max-width:66ch }
+button,select,input { font:inherit; color:inherit; min-width:0 }
+button,select,input[type=number] {
+  background:var(--field); border:1px solid var(--line); border-radius:9px;
+  min-height:42px; padding:6px 10px;
+}
+button,select,summary { cursor:pointer }
+button:hover { border-color:var(--sky) }
+button[aria-pressed=true] { border-color:var(--accent); color:var(--accent) }
+button:disabled { opacity:.55; cursor:default }
+:focus-visible { outline:2px solid var(--sky); outline-offset:3px }
+input[type=range] { width:100%; accent-color:var(--accent); margin:8px 0 }
+input[aria-invalid=true] { border-color:var(--error) }
+.toolbar,.bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+.toolbar { justify-content:space-between }
+.panel,details.panel { background:var(--panel); border:1px solid var(--line); border-radius:14px }
+.panel { margin-top:14px }
+.pad { padding:14px 18px }
+.section { border-top:1px solid var(--line) }
+.presets { display:grid; gap:10px; padding-top:10px }
+.presets strong { display:block; font-size:.85rem; color:var(--mute); margin-bottom:4px }
+.preset { border-radius:999px; font-size:.85rem }
+.readout { display:flex; justify-content:space-between; align-items:end; gap:10px; flex-wrap:wrap }
+.num { font:500 clamp(1.8rem,8vw,3.3rem)/1.2 var(--mono); color:var(--accent) }
+.mono,dd,output { font-family:var(--mono); font-variant-numeric:tabular-nums }
+.controls,.scenes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+.controls { gap:12px }
+.input-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; margin:4px 0 }
+.error { color:var(--error); font-size:.86rem }
+.scenes figure + figure { border-left:1px solid var(--line) }
+figure { margin:0; min-width:0 }
+figcaption { padding:8px 12px; font-size:.88rem }
+.scene,.chart { display:block; width:100%; height:auto }
+.scene { background:linear-gradient(180deg,var(--bg),var(--panel)) }
+.star { fill:var(--mute); opacity:.65 }
+.earth { fill:var(--earth); stroke:var(--sky); stroke-width:1.4 }
+.track { fill:none; stroke:var(--sky); stroke-width:1.3; stroke-dasharray:4 4 }
+.tangent { stroke:var(--mute); stroke-width:1; stroke-dasharray:3 4 }
+.gap { stroke:var(--accent); stroke-width:2 }
+.aircraft { fill:var(--accent) }
+.full .scenes { grid-template-columns:minmax(0,1fr) }
+.full .scenes figure { max-width:620px; width:100%; margin:auto }
+dl { margin:0 }
+.row { display:flex; justify-content:space-between; gap:10px; padding:9px 0; border-bottom:1px solid var(--line) }
+.row:last-child { border-bottom:0 }
+dt { color:var(--mute) }
+dd { margin:0; text-align:right; overflow-wrap:anywhere }
+dd small { display:block; font-family:var(--sans) }
+.summary-body { padding-top:10px }
+.note { color:var(--mute); margin:14px 0; font-size:.88rem }
+.equations { white-space:pre-wrap; overflow-wrap:anywhere; margin:.5rem 0 0; font:.88rem/1.6 var(--mono) }
+.chart text { fill:var(--mute); font:12px var(--sans) }
+.chart .axis { fill:none; stroke:var(--mute) }
+.chart .curve { fill:none; stroke:var(--sky); stroke-width:2 }
+.chart .cursor { stroke:var(--accent); stroke-dasharray:4 4 }
+.chart .point { fill:var(--accent) }
+@media (max-width:560px) {
+  .controls,.scenes { grid-template-columns:minmax(0,1fr) }
+  .scenes figure + figure { border-left:0; border-top:1px solid var(--line) }
+  .pad { padding:12px }
+}
 </style>
 </head>
 <body>
 <main>
-  <button class="theme" id="theme" type="button">Light</button>
-  <h1>Pitch-Down Calculator</h1>
-  <p class="sub">How fast a level-flying aircraft must lower its nose to follow the curve of the Earth.</p>
+  <header>
+    <div class="toolbar">
+      <h1>Pitch-Down Calculator</h1>
+      <div class="bar">
+        <button id="theme" type="button">Light theme</button>
+        <button id="reset" type="button">Reset</button>
+      </div>
+    </div>
+    <p class="sub">See how fast a constant-altitude flight path turns as it follows Earth’s curvature.</p>
+  </header>
 
-  <div class="presets">
-    <button class="preset" type="button" data-s="2124" data-a="80000">SR-71 Blackbird<small>2,124 mph · 80,000 ft</small></button>
-    <button class="preset" type="button" data-s="4000" data-a="80000">SR-72<small>4,000 mph · 80,000 ft</small></button>
-    <button class="preset" type="button" data-s="570" data-a="36000">Airliner<small>570 mph · 36,000 ft</small></button>
-    <button class="preset" type="button" data-s="1354" data-a="60000">Concorde<small>1,354 mph · 60,000 ft</small></button>
-    <button class="preset" type="button" data-s="460" data-a="70000">U-2<small>460 mph · 70,000 ft</small></button>
-    <button class="preset" type="button" data-s="13000" data-a="150000">Hypersonic glider<small>≈13,000 mph · 150,000 ft</small></button>
+  <details class="panel pad" id="presetPanel" open>
+    <summary>Aircraft presets <span class="muted" id="presetName"></span></summary>
+    <div class="presets" id="presets"></div>
+    <p class="note">Speeds and altitudes are illustrative pairs. The SR-72 scenario is projected.</p>
+  </details>
+
+  <section class="panel" aria-label="Calculator">
+    <div class="controls pad">
+      <div>
+        <label for="speed">Speed</label>
+        <div class="input-row">
+          <input id="speed" type="number" min="0" step="any" inputmode="decimal" aria-describedby="speedHint speedError">
+          <select id="speedUnit" aria-label="Speed unit">
+            <option value="mph">mph</option><option value="kmh">km/h</option>
+            <option value="kt">knots</option><option value="ms">m/s</option>
+            <option value="mach">Mach</option>
+          </select>
+        </div>
+        <small id="speedHint">The curvature model uses ground speed. Mach is air-relative and is converted assuming still air.</small>
+        <div class="error" id="speedError" role="status"></div>
+      </div>
+      <div>
+        <label for="alt">Starting altitude above mean sea level</label>
+        <div class="input-row">
+          <input id="alt" type="number" min="0" step="any" inputmode="decimal" aria-describedby="altError">
+          <select id="altUnit" aria-label="Altitude unit">
+            <option value="ft">feet</option><option value="mi">miles</option>
+            <option value="km">km</option><option value="m">metres</option>
+          </select>
+        </div>
+        <div class="error" id="altError" role="status"></div>
+      </div>
+    </div>
+
+    <div class="readout pad section">
+      <div>
+        <div class="muted">Flight-path rotation rate</div>
+        <div><span class="num" id="rate">—</span> <span class="mono" id="rateLabel"></span></div>
+        <small id="rateAlt"></small>
+      </div>
+      <label>Rate units <select id="rateUnit">
+        <option value="deg">°/s</option><option value="min">°/min</option>
+        <option value="hour">°/h</option><option value="rad">rad/s</option>
+        <option value="arc">arcsec/s</option>
+      </select></label>
+    </div>
+
+    <div class="section" id="visual">
+      <div class="bar pad">
+        <label>View <select id="view"><option value="local">Local comparison</option><option value="full">Full Earth</option></select></label>
+        <label>Scale <select id="scale"><option value="exaggerated">Exaggerated</option><option value="true">True scale</option></select></label>
+      </div>
+      <div class="scenes" id="scenes">
+        <figure><svg id="following" class="scene" viewBox="0 0 420 250" role="img" aria-label="Constant-altitude trajectory"></svg><figcaption id="followingCaption">Constant altitude</figcaption></figure>
+        <figure id="straightFigure"><svg id="straight" class="scene" viewBox="0 0 420 250" role="img" aria-label="Hypothetical straight trajectory"></svg><figcaption id="straightCaption">Straight trajectory</figcaption></figure>
+      </div>
+      <div class="pad">
+        <div class="bar">
+          <button id="play" type="button">Play</button>
+          <button id="pause" type="button">Pause</button>
+          <button id="restart" type="button">Restart</button>
+          <label>Playback <select id="playback">
+            <option value="1">1 sim s/s</option><option value="10">10 sim s/s</option>
+            <option value="60" selected>60 sim s/s</option><option value="600">600 sim s/s</option>
+          </select></label>
+        </div>
+        <label for="elapsed">Elapsed time</label> <output id="time" for="elapsed"></output>
+        <input id="elapsed" type="range" min="0" max="3600" step="1" value="60">
+        <div class="bar" aria-label="Elapsed time shortcuts">
+          <button type="button" data-time="1">1 second</button>
+          <button type="button" data-time="60">1 minute</button>
+          <button type="button" data-time="600">10 minutes</button>
+          <button type="button" data-time="3600">1 hour</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="pad section">
+      <p id="feel"></p>
+      <dl>
+        <div class="row"><dt>Time for a full circle</dt><dd id="period"></dd></div>
+        <div class="row"><dt>Time for 1° of rotation</dt><dd id="degree"></dd></div>
+        <div class="row"><dt>Rotation per mile along the flight path</dt><dd id="perMile"></dd></div>
+        <div class="row"><dt>Required inward acceleration</dt><dd id="accel"></dd></div>
+        <div class="row"><dt>Mach in still air</dt><dd id="mach"></dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <div class="toolbar" style="margin-top:14px">
+    <label>Detail level <select id="detail"><option value="basic">Basic</option><option value="advanced">Advanced</option></select></label>
   </div>
 
-  <div class="panel">
-    <div class="hero">
-      <svg viewBox="0 0 720 260" role="img" aria-label="Aircraft flying along the curve of the Earth">
-        <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sky)" stop-opacity=".35"/><stop offset="1" stop-color="var(--sky)" stop-opacity="0"/></linearGradient></defs>
-        <path d="M-200 330 A 900 900 0 0 1 920 330 L920 400 L-200 400Z" fill="var(--earth)" transform="translate(0,0)"/>
-        <path id="surface" d="M-200 330 A 900 900 0 0 1 920 330" fill="none" stroke="var(--sky)" stroke-width="2"/>
-        <path id="orbit" d="M-200 270 A 960 960 0 0 1 920 270" fill="none" stroke="var(--line)" stroke-dasharray="3 6"/>
-        <line id="gap" x1="0" y1="0" x2="0" y2="0" stroke="var(--accent)" stroke-width="2" stroke-dasharray="2 4" opacity="0"/>
-        <g id="plane">
-          <line id="tangent" x1="-120" y1="0" x2="120" y2="0" stroke="var(--accent)" stroke-opacity=".5" stroke-dasharray="4 5"/>
-          <path d="M-18 0 L8 -3 L20 0 L8 3Z M-4 0 L-12 -12 L-8 -12 L6 -1Z M-4 0 L-12 12 L-8 12 L6 1Z M-18 0 L-22 -6 L-19 -6 L-14 0Z" fill="var(--accent)"/>
-        </g>
-        <text x="700" y="248" text-anchor="end" fill="var(--mute)" font-size="12" font-family="IBM Plex Sans,sans-serif">Curvature exaggerated for clarity</text>
-      </svg>
-      <div class="view" role="group" aria-label="Flight view">
-        <button type="button" data-m="flown" aria-pressed="true">As flown</button>
-        <button type="button" data-m="straight" aria-pressed="false">Straight, no pitching</button>
-      </div>
-      <div class="readout">
-        <div><span class="num" id="pitch">0</span><span class="unit">°/s nose-down</span></div>
-        <div class="cap" id="pitchMin"></div>
-      </div>
-    </div>
-
-    <p class="viewcap" id="viewCap" aria-live="polite"></p>
-
-    <div class="controls">
-      <div class="ctl">
-        <label for="speed">Speed<span class="tip" tabindex="0" role="note" aria-label="How fast you move. Mach converts using the speed of sound at your altitude." data-tip="How fast you move. Mach converts using the speed of sound at your altitude.">?</span></label>
-        <input id="speed" type="number" inputmode="decimal" step="any" min="0" value="2124" aria-describedby="speedErr">
-        <div class="seg" role="group" aria-label="Speed unit" data-for="speed">
-          <button type="button" data-u="mph" aria-pressed="true">mph</button>
-          <button type="button" data-u="kmh" aria-pressed="false">km/h</button>
-          <button type="button" data-u="kts" aria-pressed="false">knots</button>
-          <button type="button" data-u="mach" aria-pressed="false">Mach</button>
-        </div>
-        <div class="err" id="speedErr"></div>
-      </div>
-      <div class="ctl">
-        <label for="alt">Altitude<span class="tip" tabindex="0" role="note" aria-label="Height above sea level. It adds to Earth’s radius, so flying higher means a slightly slower pitch rate." data-tip="Height above sea level. It adds to Earth’s radius, so flying higher means a slightly slower pitch rate.">?</span></label>
-        <input id="alt" type="number" inputmode="decimal" step="any" min="0" value="80000" aria-describedby="altErr">
-        <div class="seg" role="group" aria-label="Altitude unit" data-for="alt">
-          <button type="button" data-u="ft" aria-pressed="true">feet</button>
-          <button type="button" data-u="mi" aria-pressed="false">miles</button>
-          <button type="button" data-u="km" aria-pressed="false">km</button>
-        </div>
-        <div class="err" id="altErr"></div>
-      </div>
-    </div>
-
-    <p class="feel" id="feel"></p>
+  <section class="panel pad" id="advanced" hidden aria-labelledby="advancedHeading">
+    <h2 id="advancedHeading">Forces and graphs</h2>
     <dl>
-      <div class="row"><dt>Full circle around the Earth<span class="tip" tabindex="0" role="note" aria-label="How long one lap of the planet would take at this speed and altitude, flown without stopping." data-tip="How long one lap of the planet would take at this speed and altitude, flown without stopping.">?</span></dt><dd id="period"></dd></div>
-      <div class="row"><dt>Centripetal acceleration<span class="tip" tabindex="0" role="note" aria-label="The inward pull needed to bend your path around the Earth. 1 g is normal gravity." data-tip="The inward pull needed to bend your path around the Earth. 1 g is normal gravity.">?</span></dt><dd id="ac"></dd></div>
-      <div class="row"><dt>Mach number at this altitude<span class="tip" tabindex="0" role="note" aria-label="Your speed as a multiple of the local speed of sound, which drops in the cold air of the stratosphere." data-tip="Your speed as a multiple of the local speed of sound, which drops in the cold air of the stratosphere.">?</span></dt><dd id="mach"><small id="sos"></small></dd></div>
-      <div class="row"><dt>Pitch change per mile flown<span class="tip" tabindex="0" role="note" aria-label="How many degrees the nose must lower for each mile you travel along the ground." data-tip="How many degrees the nose must lower for each mile you travel along the ground.">?</span></dt><dd id="perMile"></dd></div>
+      <div class="row"><dt>Local gravity</dt><dd id="gravity"></dd></div>
+      <div class="row"><dt>Required non-gravitational radial acceleration</dt><dd id="support"></dd></div>
+      <div class="row"><dt>Circular orbital speed</dt><dd id="orbit"></dd></div>
     </dl>
-  </div>
+    <label>Graph <select id="graph">
+      <option value="speed">Rotation rate vs speed</option>
+      <option value="alt">Rotation rate vs altitude</option>
+      <option value="time">Straight-line altitude gain vs time</option>
+    </select></label>
+    <svg id="chart" class="chart" viewBox="0 0 560 220" role="img"></svg>
+    <label for="probe">Explore graph values</label>
+    <input id="probe" type="range" min="0" max="1000" value="500">
+    <output id="probeValue" for="probe"></output>
+  </section>
 
-  <p class="note">Assumes a spherical Earth (radius 3,959 mi) and level flight at constant altitude, so the orbit radius is Earth’s radius plus altitude. Pitch rate = v ÷ r. Speed of sound uses the standard atmosphere up to 105,000 ft.</p>
+  <details class="panel pad" id="breakdown">
+    <summary>Calculation breakdown</summary>
+    <pre class="equations" id="equations"></pre>
+  </details>
+
+  <details class="panel pad" id="glossary">
+    <summary>Glossary</summary>
+    <dl class="summary-body">
+      <div class="row"><dt>Pitch</dt><dd>Angle of the aircraft’s longitudinal axis relative to the local horizontal.</dd></div>
+      <div class="row"><dt>Flight-path angle</dt><dd>Angle of the velocity vector relative to the local horizontal.</dd></div>
+      <div class="row"><dt>Angle of attack</dt><dd>Angle between an airfoil’s chord line and the oncoming airflow.</dd></div>
+      <div class="row"><dt>Centripetal acceleration</dt><dd>Inward component of acceleration that bends a trajectory.</dd></div>
+      <div class="row"><dt>Mach</dt><dd>True airspeed divided by the local speed of sound.</dd></div>
+      <div class="row"><dt>Orbital velocity</dt><dd>Here, the tangential speed at which gravity supplies all the inward acceleration required for a circular orbit.</dd></div>
+    </dl>
+  </details>
+
+  <p class="note">Modelled Earth is spherical and nonrotating, with a radius of 3,959 mi. Speed and starting altitude are constant inputs. The straight case is a geometric tangent travelled at constant speed and would require forces that keep it straight. The stars represent fixed directions. Aircraft attitude also depends on angle of attack. The Mach estimate uses the lower seven U.S. Standard Atmosphere layers, through about 86 km.</p>
 </main>
 
 <script>
-(function(){
-  var R_MI=3959, FT=5280, TAU=Math.PI*2;
-  var SPEED_MPH={mph:1,kmh:0.621371,kts:1.150779};
-  var ALT_FT={ft:1,mi:5280,km:3280.84};
-  var $=function(id){return document.getElementById(id)};
-  var speedEl=$('speed'), altEl=$('alt');
-  var st={s:'mph',a:'ft'};
+"use strict";
 
-  // speed of sound in mph, ISA model, h in feet
-  function sos(h){
-    h=Math.min(h,105518);
-    var T=h<=36089?288.15-0.0019812*h:h<=65617?216.65:216.65+0.0003048*(h-65617);
-    return 20.0468*Math.sqrt(T)*2.23694;
+// Calculation model. Inputs use metres, seconds and metres per second.
+const R = 3959 * 1609.344, MU = 3.986004418e14, DEG = 180 / Math.PI;
+const SPEED = {mph:.44704, kmh:1/3.6, kt:1852/3600, ms:1};
+const HEIGHT = {ft:.3048, mi:1609.344, km:1000, m:1};
+const MAX_V = 500000 * SPEED.mph, MAX_H = 1e9;
+const RATE = {deg:[DEG,"°/s"], min:[60*DEG,"°/min"], hour:[3600*DEG,"°/h"],
+              rad:[1,"rad/s"], arc:[3600*DEG,"arcsec/s"]};
+
+function sound(h) {
+  const H = 6356766 * h / (6356766 + h);
+  if (H > 84852) return null;
+  const layers = [[0,288.15,-.0065],[11000,216.65,0],[20000,216.65,.001],
+    [32000,228.65,.0028],[47000,270.65,0],[51000,270.65,-.0028],[71000,214.65,-.002]];
+  const [base,T,L] = layers.slice().reverse().find(row => H >= row[0]);
+  return Math.sqrt(1.4 * 287.05287 * (T + L * (H - base)));
+}
+
+function flight(v,h,t) {
+  const r = R+h, d = v*t, w = v/r, a = v*w, g = MU/r**2;
+  return {r,d,w,a,g,angle:w*t,gain:d*(d/(Math.hypot(r,d)+r)),support:1-a/g};
+}
+
+// Interface state and controls.
+const $ = id => document.getElementById(id);
+const all = selector => Array.from(document.querySelectorAll(selector));
+const put = (id,value) => { $(id).textContent = value; };
+const SVG = "http://www.w3.org/2000/svg";
+const fmt = (n,d=5) => {
+  if (!Number.isFinite(n)) return "—";
+  if (n && (Math.abs(n)<.001 || Math.abs(n)>=1e8)) return n.toExponential(3);
+  return n.toLocaleString("en",{maximumSignificantDigits:d});
+};
+const duration = s => {
+  if (!Number.isFinite(s)) return "—";
+  if (s>=3600) return `${fmt(s/3600)} h`;
+  if (s>=60) return `${fmt(s/60)} min`;
+  return `${fmt(s)} s`;
+};
+const metres = x => x>=1000 ? `${fmt(x/1000)} km` : `${fmt(x)} m`;
+const presets = [
+  ["General aviation",[["Cessna 172",140,8000]]],
+  ["Commercial",[["Airliner",570,36000],["Boeing 747",565,35000],["Airbus A380",560,35000]]],
+  ["Military",[["SR-71 Blackbird",2124,80000],["U-2",460,70000]]],
+  ["Supersonic",[["Concorde",1354,60000],["F-22",1500,50000],["MiG-25",1850,65000]]],
+  ["Hypersonic",[["SR-72 (projected)",4000,80000],["Hypersonic glider",13000,150000],["X-15",4520,200000]]],
+  ["Orbital vehicles",[["Space Shuttle",17400,820000],["ISS",17150,1345000]]]
+];
+const buttons = [];
+const defaultPreset = presets[2][1][0];
+const landmarks = [[1.83,"a tall person"],[6.1,"a two-storey house"],
+  [93,"the Statue of Liberty with its pedestal"],[169,"the Washington Monument"],
+  [330,"the Eiffel Tower"],[828,"the Burj Khalifa"],[8849,"Mount Everest’s elevation"]];
+let v = 0, h = 0, t = 60, su = "mph", au = "ft", active = null;
+let speedTracksMach = false, playing = false, frameId = 0, previous = null, graphKey = "";
+
+for (const [category,entries] of presets) {
+  const group = document.createElement("div");
+  const title = document.createElement("strong");
+  title.textContent = category;
+  const bar = document.createElement("div");
+  bar.className = "bar";
+  for (const entry of entries) {
+    const [name,mph,ft] = entry;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "preset";
+    b.textContent = name;
+    b.title = `${fmt(mph)} mph · ${fmt(ft)} ft`;
+    b.addEventListener("click",() => selectPreset(entry));
+    buttons.push([b,entry]);
+    bar.append(b);
   }
-  function altFt(){return (parseFloat(altEl.value)||0)*ALT_FT[st.a]}
-  function speedMph(){
-    var v=parseFloat(speedEl.value)||0;
-    return st.s==='mach'?v*sos(altFt()):v*SPEED_MPH[st.s];
+  group.append(title,bar);
+  $("presets").append(group);
+}
+
+function numeric(id) {
+  return $(id).value === "" ? null : $(id).valueAsNumber;
+}
+function fieldValue(id,n) {
+  $(id).value = Number.isFinite(n) ? String(Number(n.toPrecision(12))) : "";
+}
+function machInputValid() {
+  return Number.isFinite(h) && h>=0 && h<=MAX_H && sound(h)!==null;
+}
+function syncSpeed() {
+  const divisor = su==="mach" ? (machInputValid() ? sound(h) : NaN) : SPEED[su];
+  fieldValue("speed",v===null ? NaN : v/divisor);
+}
+function readSpeed() {
+  const n = numeric("speed");
+  v = n===null ? null : n*(su==="mach" ? (machInputValid()?sound(h):NaN) : SPEED[su]);
+}
+function selectPreset(entry) {
+  active = entry;
+  v = entry[1]*SPEED.mph;
+  h = entry[2]*HEIGHT.ft;
+  if (su==="mach" && !machInputValid()) su = "mph";
+  $("speedUnit").value = su;
+  speedTracksMach = false;
+  syncSpeed();
+  fieldValue("alt",h/HEIGHT[au]);
+  render();
+}
+$("speed").addEventListener("input",() => {
+  active = null;
+  speedTracksMach = su==="mach";
+  readSpeed();
+  render();
+});
+$("alt").addEventListener("input",() => {
+  active = null;
+  const n = numeric("alt");
+  h = n===null ? null : n*HEIGHT[au];
+  if (su==="mach") {
+    if (speedTracksMach) readSpeed();
+    else syncSpeed();
   }
-  function fmt(n,d){return n.toLocaleString('en-US',{maximumFractionDigits:d,minimumFractionDigits:d})}
-  function note(el,msg,warn){el.textContent=msg||warn;el.className='err'+(!msg&&warn?' warn':'')}
-  var LM=[[6,'a tall person'],[20,'a two-storey house'],[60,'a six-storey building'],[164,'a 50-metre, 16-storey tower'],[305,'the Statue of Liberty'],[555,'the Washington Monument'],[1083,'the Eiffel Tower'],[2717,'the Burj Khalifa'],[29032,'Mount Everest']];
-  function landmark(ft){
-    if(ft<6)return 'less than the height of a tall person';
-    var b=LM[0];for(var i=0;i<LM.length;i++){if(LM[i][0]<=ft)b=LM[i]}
-    var x=ft/b[0];
-    return x<1.5?'about as tall as '+b[1]:'about '+fmt(x,x<10?1:0)+'× '+b[1];
+  render();
+});
+$("speedUnit").addEventListener("change",() => {
+  const next = $("speedUnit").value;
+  if (su==="mach" && !Number.isFinite(v)) v = null;
+  su = next;
+  speedTracksMach = false;
+  syncSpeed();
+  render();
+});
+$("altUnit").addEventListener("change",() => {
+  au = $("altUnit").value;
+  fieldValue("alt",h===null ? NaN : h/HEIGHT[au]);
+  render();
+});
+for (const id of ["view","scale","rateUnit","detail","graph"]) {
+  $(id).addEventListener("change",() => render());
+}
+$("breakdown").addEventListener("toggle",() => {
+  if ($("breakdown").open) render();
+});
+$("probe").addEventListener("input",() => render());
+$("theme").addEventListener("click",() => {
+  const root = document.documentElement;
+  const wasLight = getComputedStyle(root).colorScheme.includes("light");
+  root.dataset.theme = wasLight ? "dark" : "light";
+  put("theme",wasLight ? "Light theme" : "Dark theme");
+});
+function resetTheme() {
+  delete document.documentElement.dataset.theme;
+  const light = getComputedStyle(document.documentElement).colorScheme.includes("light");
+  put("theme",light ? "Dark theme" : "Light theme");
+}
+$("reset").addEventListener("click",reset);
+function reset() {
+  stop();
+  t = 60;
+  su = "mph"; au = "ft";
+  const defaults = {rateUnit:"deg",view:"local",scale:"exaggerated",playback:"60",
+    detail:"basic",graph:"speed",speedUnit:su,altUnit:au,probe:"500"};
+  for (const [id,value] of Object.entries(defaults)) $(id).value = value;
+  $("breakdown").open = false;
+  $("glossary").open = false;
+  $("presetPanel").open = true;
+  resetTheme();
+  graphKey = "";
+  selectPreset(defaultPreset);
+}
+
+function stop() {
+  playing = false;
+  cancelAnimationFrame(frameId);
+  frameId = 0;
+  previous = null;
+}
+function seek(value) {
+  stop();
+  t = value;
+  render();
+}
+function frame(now) {
+  if (!playing) return;
+  if (previous!==null) t = Math.min(3600,t+Math.min(.15,(now-previous)/1000)*Number($("playback").value));
+  previous = now;
+  if (t>=3600) stop();
+  render();
+  if (playing) frameId = requestAnimationFrame(frame);
+}
+$("play").addEventListener("click",() => {
+  if (playing) return;
+  if (t>=3600) t = 0;
+  playing = true;
+  render();
+  frameId = requestAnimationFrame(frame);
+});
+$("pause").addEventListener("click",() => { stop(); render(); });
+$("restart").addEventListener("click",() => {
+  t = 0; previous = null; render();
+});
+$("elapsed").addEventListener("input",() => seek($("elapsed").valueAsNumber));
+for (const button of all("[data-time]")) {
+  button.addEventListener("click",() => seek(Number(button.dataset.time)));
+}
+document.addEventListener("visibilitychange",() => {
+  if (document.hidden && playing) { stop(); render(); }
+});
+
+function svg(parent,tag,attrs={},label) {
+  const node = document.createElementNS(SVG,tag);
+  for (const [name,value] of Object.entries(attrs)) node.setAttribute(name,value);
+  if (label!==undefined) node.textContent = label;
+  parent.append(node);
+  return node;
+}
+function line(parent,a,b,cn) {
+  svg(parent,"line",{x1:a[0],y1:a[1],x2:b[0],y2:b[1],class:cn});
+}
+
+function drawScene(id,m,isStraight,full,exaggerated) {
+  const canvas = $(id);
+  canvas.replaceChildren();
+  for (const [x,y] of [[22,30],[63,79],[117,37],[164,65],[215,23],[278,56],[325,27],[382,77],[402,23],[99,113],[353,103]]) {
+    svg(canvas,"circle",{cx:x,cy:y,r:1.25,class:"star"});
   }
-  function dur(s){
-    if(!isFinite(s))return '—';
-    var h=Math.floor(s/3600), m=Math.round((s%3600)/60);
-    if(m===60){h++;m=0}
-    return h>0?h+' h '+m+' min':fmt(s/60,1)+' min';
+  if (!m) return;
+
+  // x is tangent to the starting path. y is measured outward from the starting point.
+  const {r,d,angle,gain} = m;
+  const following = [r*Math.sin(angle),-2*r*Math.sin(angle/2)**2];
+  const tangent = [d,0];
+  const radial = [d*r/(r+gain),-gain*r/(r+gain)];
+  const fullScale = Math.min(106/r,185/Math.max(r,d));
+  let sx, sy, ox, oy;
+  if (full) {
+    sx = sy = fullScale;
+    ox = 205 - Math.max(0,d*sx-180)*.5;
+    oy = 125-r*sy;
+  } else {
+    sx = 170/Math.max(1000,d,Math.abs(following[0]));
+    ox = 210;
+    const extent = Math.max(1,h,gain,Math.abs(following[1]));
+    sy = exaggerated ? Math.max(sx,120/extent) : sx;
+    sy = Math.min(sy,145/extent);
+    if (!exaggerated) sx = sy;
+    oy = 57;
   }
-
-  var angle=0.5, last=0, omegaView=0.1, mode='flown', sdist=0, info=null;
-  function setCap(){
-    if(!info)return;
-    $('viewCap').innerHTML=mode==='flown'
-      ?'<strong>As flown:</strong> the aircraft holds its altitude, so its nose turns against the stars at '+info.rate+' °/s. The pilot sees a level horizon the whole time.'
-      :'<strong>Straight, no pitching:</strong> the nose never turns, so the Earth curves away beneath it. After '+info.t+' you’d be '+info.drop+' above the surface.';
-  }
-  function update(){
-    var sRaw=speedEl.value.trim(), aRaw=altEl.value.trim();
-    var sv=parseFloat(sRaw), av=parseFloat(aRaw), sMsg='', aMsg='';
-    if(sRaw==='')sMsg='Type a speed to see results.';
-    else if(!(sv>0))sMsg='Speed has to be more than zero. An aircraft that is standing still doesn’t need to pitch.';
-    else if(speedMph()>500000)sMsg='That is faster than anything humans have built. Try a speed under 500,000 mph.';
-    if(aRaw==='')aMsg='Type an altitude. Use 0 for sea level.';
-    else if(!(av>=0))aMsg='Altitude can’t be below the ground. Use 0 for sea level.';
-    note($('speedErr'),sMsg,''); note($('altErr'),aMsg,'');
-    speedEl.setAttribute('aria-invalid',!!sMsg); altEl.setAttribute('aria-invalid',!!aMsg);
-    document.querySelector('.panel').classList.toggle('stale',!!(sMsg||aMsg));
-    if(sMsg||aMsg)return;
-
-    var v=speedMph(), h=altFt();
-    var r_mi=R_MI+h/FT;
-    var w=v/3600/r_mi;                       // rad/s
-    var deg=w*180/Math.PI;
-    var vf=v*FT/3600, ac=vf*vf/(r_mi*FT);    // ft/s^2
-    var a=sos(h);
-
-    $('pitch').textContent=deg<0.1?fmt(deg,5):fmt(deg,4);
-    $('pitchMin').textContent='≈ '+fmt(deg*60,2)+' °/min · '+fmt(deg*3600,0)+' °/hour';
-    $('period').textContent=dur(TAU/w);
-    $('ac').innerHTML=fmt(ac,3)+' ft/s²<small>'+fmt(ac/32.174,4)+' g</small>';
-    $('mach').firstChild&&0;
-    $('mach').innerHTML='Mach '+fmt(v/a,2)+'<small id="sos">speed of sound ≈ '+fmt(a,0)+' mph here</small>';
-    $('perMile').textContent=fmt(180/Math.PI/r_mi,4)+' °';
-
-    var mu=1.407979e16, r_ft=r_mi*FT, gl=mu/(r_ft*r_ft), vorb=Math.sqrt(mu/r_ft)*3600/FT;
-    var t=60, th=w*t; if(th>0.5){t=0.5/w;th=0.5}
-    var dropFt=r_ft*(1/Math.cos(th)-1), lighter=Math.min(ac/gl*100,100);
-    var dropTxt=dropFt>=5280?fmt(dropFt/5280,1)+' miles':fmt(dropFt,0)+' ft ('+fmt(dropFt*0.3048,0)+' m)';
-    var tTxt=t===60?'1 minute':fmt(t,0)+' seconds';
-    info={rate:deg<0.1?fmt(deg,5):fmt(deg,4),t:tTxt,drop:dropTxt}; setCap();
-    $('feel').innerHTML='Fly dead straight for '+tTxt+' and you’d end up <strong>'+dropTxt+'</strong> above the surface, '+landmark(dropFt)+'. Holding altitude instead means pitching down '+fmt(deg*t,deg*t<0.1?3:2)+'° over those '+fmt(v*t/3600,1)+' miles, and you’d '+(lighter>=100?'feel weightless, as if in orbit.':'feel about '+fmt(lighter,lighter<10?1:0)+'% lighter.');
-    note($('speedErr'),'',v>vorb?'Above orbital speed (about '+fmt(vorb,0)+' mph at this altitude), holding a level path would need a downward push stronger than gravity. Real craft would climb away, but the maths still works.':'');
-    note($('altErr'),'',h>328084?'This is above the Kármán line (62 miles), where space is usually said to begin. Wings stop working here, but the numbers still hold.':h>105518?'Mach is approximate above 105,000 ft, where the speed-of-sound model ends.':'');
-    omegaView=Math.min(Math.max(w*60,0.02),0.35); // visual speed only
-  }
-
-  // convert displayed value when the unit changes
-  document.querySelectorAll('.seg').forEach(function(seg){
-    seg.addEventListener('click',function(e){
-      var b=e.target.closest('button'); if(!b)return;
-      var isSpeed=seg.dataset['for']==='speed', u=b.dataset.u;
-      if(isSpeed){
-        var mph=speedMph(); st.s=u;
-        speedEl.value=+(u==='mach'?mph/sos(altFt()):mph/SPEED_MPH[u]).toPrecision(5);
-      }else{
-        var ft=altFt(); st.a=u;
-        altEl.value=+(ft/ALT_FT[u]).toPrecision(6);
-      }
-      seg.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',x===b)});
-      update();
-    });
-  });
-
-  function setUnit(group,u){
-    group.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',x.dataset.u===u)});
-  }
-  document.querySelectorAll('.preset').forEach(function(p){
-    p.addEventListener('click',function(){
-      st.s='mph'; st.a='ft';
-      setUnit(document.querySelector('[data-for="speed"]'),'mph');
-      setUnit(document.querySelector('[data-for="alt"]'),'ft');
-      speedEl.value=p.dataset.s; altEl.value=p.dataset.a; update();
-    });
-  });
-  speedEl.addEventListener('input',update); altEl.addEventListener('input',update);
-
-  // theme toggle
-  var root=document.documentElement, tb=$('theme');
-  tb.addEventListener('click',function(){
-    var light=getComputedStyle(root).getPropertyValue('color-scheme').indexOf('light')>-1;
-    root.setAttribute('data-theme',light?'dark':'light'); tb.textContent=light?'Light':'Dark';
-  });
-
-  // aircraft glides along the arc; speed scales with the real rate (visual only)
-  var cx=360, cy=-570+0, Rr=960, still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function place(){
-    var cyc=270+Math.sqrt(960*960-560*560), x, y, rot, g=$('gap');
-    if(mode==='flown'){
-      x=cx+Rr*Math.sin(angle); y=cyc-Rr*Math.cos(angle); rot=angle; g.setAttribute('opacity',0);
-    }else{
-      var a0=-0.33;
-      x=cx+Rr*Math.sin(a0)+Math.cos(a0)*sdist; y=cyc-Rr*Math.cos(a0)+Math.sin(a0)*sdist; rot=a0;
-      var dx=x-cx, dy=y-cyc, d=Math.sqrt(dx*dx+dy*dy);
-      g.setAttribute('x1',x.toFixed(1)); g.setAttribute('y1',y.toFixed(1));
-      g.setAttribute('x2',(cx+dx/d*Rr).toFixed(1)); g.setAttribute('y2',(cyc+dy/d*Rr).toFixed(1));
-      g.setAttribute('opacity',1);
+  const point = ([x,y]) => [ox+x*sx,oy-y*sy];
+  const earthCenter = point([0,-r]);
+  // Draw local arcs as sampled curves to keep huge ellipse coordinates out of SVG.
+  if (full) {
+    for (const [radius,cn] of [[R,"earth"],[r,"track"]]) {
+      svg(canvas,"circle",{cx:earthCenter[0],cy:earthCenter[1],r:radius*sx,class:cn});
     }
-    $('plane').setAttribute('transform','translate('+x.toFixed(1)+','+y.toFixed(1)+') rotate('+(rot*180/Math.PI).toFixed(2)+')');
+  } else {
+    for (const [radius,cn] of [[R,"earth"],[r,"track"]]) {
+      const coords = [];
+      for (let i=0;i<=120;i++) {
+        const x = (i/120*422-ox-1)/sx;
+        // The lower visible portion can include the whole upper hemisphere at high speed.
+        if (Math.abs(x)>radius) continue;
+        const z = x/radius;
+        const drop = radius*z*z/(1+Math.sqrt(Math.max(0,1-z*z)));
+        coords.push(point([x,radius-r-drop]));
+      }
+      if (!coords.length) continue;
+      const path = coords.map((p,i) => `${i?"L":"M"}${p.join(" ")}`).join(" ");
+      const last = coords[coords.length-1], first = coords[0];
+      svg(canvas,"path",{d:cn==="earth" ? `${path} L${last[0]} 251 L${first[0]} 251 Z` : path,class:cn});
+    }
   }
-  function frame(t){
-    var dt=Math.min((t-last)/1000,0.1); last=t;
-    if(mode==='flown'){angle+=omegaView*dt*0.5; if(angle>0.58)angle=-0.58;}
-    else{sdist+=110*dt; if(sdist>343)sdist=0;}
-    place(); requestAnimationFrame(frame);
+  if (isStraight || full) {
+    line(canvas,point([0,0]),point(tangent),"tangent");
+    if (gain>0) line(canvas,point(tangent),point(radial),"gap");
   }
-  document.querySelectorAll('.view button').forEach(function(b){
-    b.addEventListener('click',function(){
-      mode=b.dataset.m; sdist=still?343:0;
-      document.querySelectorAll('.view button').forEach(function(x){x.setAttribute('aria-pressed',x===b)});
-      place(); setCap();
-    });
-  });
-  angle=-0.1; place();
-  if(!still)requestAnimationFrame(function(t){last=t;frame(t)});
-  update();
-})();
+  function aircraft(position,rotation,straight) {
+    const [x,y] = point(position);
+    const a = Math.atan2(Math.sin(rotation)*sy,Math.cos(rotation)*sx)*DEG;
+    svg(canvas,"path",{d:"M-18 0 L7 -3 L20 0 L7 3Z M-4 0 L-12 -11 L-8 -11 L5 -1Z M-4 0 L-12 11 L-8 11 L5 1Z M-17 0 L-22 -6 L-18 -6 L-13 0Z",
+      transform:`translate(${x} ${y}) rotate(${a})`,
+      class:"aircraft",style:straight ? "fill:var(--sky)" : ""});
+  }
+  if (!isStraight || full) aircraft(following,angle,false);
+  if (isStraight || full) aircraft(tangent,0,true);
+}
+function supportText(m) {
+  if (Math.abs(m.support)<1e-10) return "Circular orbital speed. Gravity supplies the required inward acceleration.";
+  if (m.support<0) return `Holding altitude requires an additional inward force equal to ${fmt(-100*m.support)}% of local weight.`;
+  return `Holding altitude requires an outward support force equal to ${fmt(100*m.support)}% of local weight.`;
+}
+function comparison(gain) {
+  const item = landmarks.slice().reverse().find(([height]) => gain>=height);
+  return item ? ` That is about ${fmt(gain/item[0],2)}× the height of ${item[1]}.` : "";
+}
+function validation() {
+  const altError = h===null ? "Enter an altitude." :
+    !(h>=0 && h<=MAX_H) ? "Enter an altitude from 0 to 1,000,000 km." : "";
+  const speedError = su==="mach" && !machInputValid() ? "Mach input requires an altitude within the atmospheric model. Select another speed unit or lower the altitude." :
+    v===null ? "Enter a speed." :
+    !(v>=0 && v<=MAX_V) ? "Enter a speed from 0 to 500,000 mph or the equivalent." : "";
+  for (const [id,error] of [["speed",speedError],["alt",altError]]) {
+    put(`${id}Error`,error);
+    $(id).setAttribute("aria-invalid",Boolean(error));
+  }
+  return !altError && !speedError;
+}
+
+function drawGraph(m) {
+  const chart = $("chart");
+  chart.replaceChildren();
+  if (!m) { put("probeValue","—"); chart.setAttribute("aria-label","Graph unavailable"); return; }
+  const kind = $("graph").value;
+  const [factor,rateLabel] = RATE[$("rateUnit").value];
+  const limits = {speed:Math.min(MAX_V,Math.max(100,v*2)),alt:Math.min(MAX_H,Math.max(20000,h*2)),time:3600};
+  const max = limits[kind];
+  const scenario = {speed:v,alt:h,time:t}[kind];
+  const y = x => {
+    if (kind==="speed") return flight(x,h,0).w*factor;
+    if (kind==="alt") return flight(v,x,0).w*factor;
+    return flight(v,h,x).gain;
+  };
+  const xUnit = {speed:"m/s",alt:"km",time:"min"}[kind];
+  const yUnit = kind==="time" ? "m" : rateLabel;
+  const displayX = x => kind==="alt" ? x/1000 : kind==="time" ? x/60 : x;
+  const ymax = Math.max(y(0),y(max));
+  const ymin = kind==="alt" ? Math.min(y(0),y(max)) : 0;
+  const xy = x => [85+450*x/max,175-145*(y(x)-ymin)/((ymax-ymin)||1)];
+  const coords = Array.from({length:81},(_,i) => xy(max*i/80));
+  svg(chart,"path",{d:"M85 25 V175 H535",class:"axis"});
+  svg(chart,"polyline",{points:coords.map(p=>p.join(",")).join(" "),class:"curve"});
+  svg(chart,"text",{x:85,y:16},yUnit);
+  svg(chart,"text",{x:79,y:34,"text-anchor":"end"},fmt(ymax,4));
+  svg(chart,"text",{x:79,y:178,"text-anchor":"end"},fmt(ymin,4));
+  svg(chart,"text",{x:85,y:196},"0");
+  svg(chart,"text",{x:535,y:196,"text-anchor":"end"},`${fmt(displayX(max),4)} ${xUnit}`);
+  const key = `${kind}/${v}/${h}`;
+  if (key!==graphKey) {
+    $("probe").value = String(Math.round(scenario/max*1000));
+    graphKey = key;
+  }
+  const sample = max*Number($("probe").value)/1000;
+  const p = xy(sample), s = xy(scenario);
+  line(chart,[s[0],25],[s[0],175],"cursor");
+  svg(chart,"circle",{cx:p[0],cy:p[1],r:4,class:"point"});
+  const description = `${fmt(displayX(sample))} ${xUnit} → ${fmt(y(sample))} ${yUnit}`;
+  put("probeValue",description);
+  $("probe").setAttribute("aria-valuetext",description);
+  chart.setAttribute("aria-label",`${$("graph").selectedOptions[0].textContent}. Dashed line marks the current scenario.`);
+}
+function breakdown(m,a) {
+  if (!$("breakdown").open) return;
+  if (!m) { put("equations","Enter valid inputs to see the substitutions."); return; }
+  const n = x => fmt(x,10);
+  const inputs = su==="mach" ?
+    `${$("speed").value} Mach × ${n(a)} m/s` :
+    `${$("speed").value} ${$("speedUnit").selectedOptions[0].textContent} × ${n(SPEED[su])}`;
+  put("equations",[
+    `v = ${inputs} = ${n(v)} m/s`,
+    `h = ${$("alt").value} ${au} × ${n(HEIGHT[au])} = ${n(h)} m`,
+    `r = R + h = ${n(R)} + ${n(h)} = ${n(m.r)} m`,
+    `ω = v/r = ${n(v)} / ${n(m.r)} = ${n(m.w)} rad/s`,
+    `Rotation = ωt = ${n(m.w)} × ${n(t)} = ${n(m.angle)} rad = ${n(m.angle*DEG)}°`,
+    `d = vt = ${n(v)} × ${n(t)} = ${n(m.d)} m`,
+    `Gain = √(r² + d²) − r = d² / (√(r² + d²) + r) = ${n(m.gain)} m`,
+    `Final straight-line altitude = h + gain = ${n(h+m.gain)} m`,
+    `Required inward acceleration = v²/r = ${n(m.a)} m/s²`,
+    `g = μ/r² = ${n(m.g)} m/s²`,
+    `Required outward support per unit mass = g − v²/r = ${n(m.g-m.a)} m/s²`,
+    `Time for 1° = (π/180)/ω = ${duration(1/(m.w*DEG))}`,
+    `Rotation per flight-path mile = (1,609.344/r) × 180/π = ${n(1609.344/m.r*DEG)}°`,
+    a===null ? "Speed of sound is outside the atmospheric model." : `Speed of sound = √(γRT) = ${n(a)} m/s`
+  ].join("\n"));
+}
+function render() {
+  const ok = validation();
+  if (!ok && playing) stop();
+  const m = ok ? flight(v,h,t) : null;
+  const full = $("view").value==="full";
+  const exaggerated = !full && $("scale").value==="exaggerated";
+  const [factor,label] = RATE[$("rateUnit").value];
+  const a = ok ? sound(h) : null;
+  for (const [b,entry] of buttons) b.setAttribute("aria-pressed",entry===active);
+  put("presetName",active ? `· ${active[0]}` : "");
+  $("play").disabled = playing || !ok;
+  $("pause").disabled = !playing;
+  $("elapsed").value = String(Math.round(t));
+  $("elapsed").setAttribute("aria-valuetext",duration(t));
+  put("time",duration(t));
+  put("rate",m ? fmt(m.w*factor,7) : "—");
+  put("rateLabel",label);
+  put("rateAlt",m ? `${fmt(m.w*DEG*60)} °/min · ${fmt(m.w*DEG*3600)} °/h` : "");
+  put("period",m && v>0 ? duration(2*Math.PI/m.w) : m ? "No rotation" : "—");
+  put("degree",m && v>0 ? duration(1/(m.w*DEG)) : m ? "No rotation" : "—");
+  put("perMile",m && v>0 ? `${fmt(HEIGHT.mi/m.r*DEG)}°` : m ? "No distance travelled" : "—");
+  put("accel",m ? `${fmt(m.a/HEIGHT.ft)} ft/s² · ${fmt(m.a/9.80665)} g` : "—");
+  put("mach",m && a!==null ? `Mach ${fmt(v/a)} · sound ${fmt(a/SPEED.mph)} mph` :
+    m ? "Outside atmospheric model" : "—");
+  put("feel",m ? `After ${duration(t)}, the straight trajectory would gain ${metres(m.gain)} (${fmt(m.gain/HEIGHT.ft)} ft) above its starting altitude.${comparison(m.gain)} ${supportText(m)}` :
+    "Enter a supported speed and altitude to calculate the comparison.");
+  $("visual").classList.toggle("full",full);
+  $("straightFigure").hidden = full;
+  $("scale").disabled = full;
+  drawScene("following",m,false,full,exaggerated);
+  if (!full) drawScene("straight",m,true,false,exaggerated);
+  const rotation = m ? `${fmt(m.angle*DEG)}° cumulative rotation` : "—";
+  const gap = m ? `${metres(m.gain)} above the constant-altitude path` : "—";
+  put("followingCaption",full ? `Full Earth, true scale · Amber follows the curve · Blue continues straight · ${rotation} · ${gap}` :
+    `Constant altitude · ${rotation} · ${exaggerated?"Exaggerated":"True scale"}`);
+  put("straightCaption",`Straight tangent · 0° rotation · ${gap}`);
+  $("advanced").hidden = $("detail").value!=="advanced";
+  if (!$("advanced").hidden) {
+    put("gravity",m ? `${fmt(m.g)} m/s²` : "—");
+    const radial = m ? m.g-m.a : NaN;
+    put("support",!m ? "—" : Math.abs(radial)<1e-10 ? "0 m/s²" :
+      `${fmt(Math.abs(radial))} m/s² ${radial<0?"inward":"outward"}`);
+    put("orbit",m ? `${fmt(Math.sqrt(MU/m.r))} m/s` : "—");
+    drawGraph(m);
+  }
+  breakdown(m,a);
+}
+reset();
 </script>
 </body>
 </html>
